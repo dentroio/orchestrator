@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MAC Address OUI Database for Clarion Lab
+MAC Address OUI Database for Network Lab Orchestrator
 
 Provides Organizationally Unique Identifiers (OUIs) for realistic MAC address generation
 based on device manufacturers and types.

@@ -1,8 +1,8 @@
-# Clarion Lab Orchestrator – Operator & Architecture Guide
+# Masquerade Orchestrator – Operator & Architecture Guide
 
-The **Clarion Lab Orchestrator** is a versatile, agent-based client-server orchestration system designed to coordinate network traffic generation, device profiling simulation, and security policy auditing across virtual or physical network environments. 
+The **Masquerade Orchestrator** is a versatile, agent-based client-server orchestration system designed to coordinate network traffic generation, device profiling simulation, and security policy auditing across virtual or physical network environments. 
 
-While initially developed to test the **Clarion Network Analytics** platform, the orchestrator is structurally decoupled and can be used for any project requiring automated, multi-host, profile-driven network traffic simulation.
+It is a standalone platform that can be used for any project requiring automated, multi-host, profile-driven network traffic simulation.
 
 ---
 
@@ -13,7 +13,7 @@ The orchestrator utilizes a **pull-based (client/server) agent model**. Sibling 
 ```mermaid
 graph TD
     subgraph "Orchestrator Host (Server)"
-        DB[(clarion_lab.db)]
+        DB[(masquerade.db)]
         Web[orchestrator_web.py]
         Engine[LabOrchestrator]
     end
@@ -37,7 +37,7 @@ graph TD
 ### Core Components
 * **Orchestrator Web Console (`orchestrator_web.py`):** A Flask web application providing the REST API endpoints and a real-time tracking dashboard.
 * **Orchestration Engine (`lab_orchestrator.py`):** The background scheduler that manages campaign presets, concurrency thresholds, and runner states.
-* **Database Manager (`db.py`):** Wrapper for the SQLite database (`clarion_lab.db`), which acts as the runtime source of truth.
+* **Database Manager (`db.py`):** Wrapper for the SQLite database (`masquerade.db`), which acts as the runtime source of truth.
 * **Linux Runner Agent (`runner_agent.py`):** A background daemon that polls the orchestrator `/api/runner/assignment/<id>` endpoint and runs `auto_lab_runner.py` in one-shot mode.
 * **Auto Lab Runner Client (`auto_lab_runner.py`):** Orchestrates local supplicant swaps (via `identity_switcher.py`) and launches the traffic generator thread (`traffic_gen.py`).
 

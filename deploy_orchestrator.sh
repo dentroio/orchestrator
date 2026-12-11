@@ -56,6 +56,7 @@ rsync -avz --delete \
     --exclude 'orchestrator_config.json' \
     --exclude 'identities1.json' \
     --exclude 'clarion_lab.db' \
+    --exclude 'masquerade.db' \
     --exclude 'ground_truth/' --exclude 'logs/' \
     --filter 'protect ground_truth/' --filter 'protect logs/' \
     -e "ssh $SSH_OPTS" \
@@ -64,7 +65,7 @@ rsync -avz --delete \
 if [ "$CODE_ONLY" = true ]; then
     echo "=========================================="
     echo "Done. Code at ~/clarion/lab/ on $TARGET"
-    echo "Restart service to pick up changes: ssh $TARGET 'sudo systemctl restart clarion-orchestrator'"
+    echo "Restart service to pick up changes: ssh $TARGET 'sudo systemctl restart lab-orchestrator 2>/dev/null || sudo systemctl restart clarion-orchestrator'"
     echo "=========================================="
     exit 0
 fi

@@ -8,7 +8,7 @@ set -e
 SCRIPT_VERSION="2026-02-17"
 
 echo "=========================================="
-echo "Clarion Lab - Orchestrator Setup"
+echo "Masquerade - Orchestrator Setup"
 echo "Script version: $SCRIPT_VERSION"
 echo "=========================================="
 
@@ -313,11 +313,11 @@ chmod +x "$RUN_HOME/clarion/lab/distribute_ssh_keys.sh"
 
 # Setup Systemd Service for Orchestrator UI
 echo "[8/8] Configuring Systemd Service..."
-SERVICE_FILE="/etc/systemd/system/clarion-orchestrator.service"
+SERVICE_FILE="/etc/systemd/system/lab-orchestrator.service"
 
 sudo bash -c "cat > $SERVICE_FILE" << EOF
 [Unit]
-Description=Clarion Lab Orchestrator UI
+Description=Masquerade Orchestrator UI
 After=network.target
 
 [Service]
@@ -333,9 +333,9 @@ EOF
 
 echo "Reloading systemd and enabling service..."
 sudo systemctl daemon-reload
-sudo systemctl enable clarion-orchestrator
+sudo systemctl enable lab-orchestrator
 # Don't start immediately, let user do it or reboot
-# sudo systemctl start clarion-orchestrator
+# sudo systemctl start lab-orchestrator
 
 echo ""
 echo "=========================================="
@@ -348,7 +348,7 @@ cat "$RUN_HOME/.ssh/id_rsa.pub"
 echo ""
 echo "Next steps:"
 echo "1. Start Orchestrator UI:"
-echo "   sudo systemctl start clarion-orchestrator"
+echo "   sudo systemctl start lab-orchestrator"
 echo "2. Access UI at http://$(hostname -I | awk '{print $1}'):5000"
 echo "3. (Optional) To push code to runners from this host, distribute SSH keys:"
 echo "   cd $RUN_HOME/clarion/lab && ./distribute_ssh_keys.sh"

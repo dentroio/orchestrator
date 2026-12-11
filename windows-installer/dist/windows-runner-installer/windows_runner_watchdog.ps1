@@ -1,22 +1,25 @@
 <#
 .SYNOPSIS
-Local watchdog for the Clarion Windows runner agent.
+Local watchdog for the Masquerade Windows runner agent.
 
 Restarts the runner scheduled task if the heartbeat file is stale.
 Runs as a short scheduled task every few minutes (Ready between runs is normal).
 #>
 param(
-    [string]$HeartbeatPath = "$env:ProgramData\ClarionLab\runner-heartbeat.txt",
-    [string]$RunnerTaskName = "Clarion Windows Runner",
+    [string]$HeartbeatPath = "$env:ProgramData\LabRunner\runner-heartbeat.txt",
+    [string]$RunnerTaskName = "Masquerade Windows Runner",
     [int]$StaleSeconds = 180
 )
 
 $ErrorActionPreference = "Continue"
-$LogFilePath = Join-Path $env:ProgramData "ClarionLab\windows-runner-watchdog.log"
+if (-not (Test-Path $HeartbeatPath) -and (Test-Path "$env:ProgramData\ClarionLab\runner-heartbeat.txt")) {
+    $HeartbeatPath = "$env:ProgramData\ClarionLab\runner-heartbeat.txt"
+}
+$LogFilePath = Join-Path $env:ProgramData "LabRunner\windows-runner-watchdog.log"
 
 function Write-WatchdogLog {
     param([string]$Message)
-    $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss,fff') - [ClarionWatchdog] $Message"
+    $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss,fff') - [RunnerWatchdog] $Message"
     Write-Host $line
     try {
         $dir = Split-Path -Parent $LogFilePath

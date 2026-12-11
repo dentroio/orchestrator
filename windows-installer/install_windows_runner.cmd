@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set SCRIPT_DIR=%~dp0
-echo Launching Clarion Windows Runner installer...
+echo Launching Masquerade Windows Runner installer...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%install_windows_runner.ps1"
 set EXIT_CODE=%ERRORLEVEL%
 if not "%EXIT_CODE%"=="0" (

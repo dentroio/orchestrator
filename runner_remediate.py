@@ -17,7 +17,7 @@ import urllib.parse
 from typing import Any, Dict, List
 
 # Reuse read-only helpers from preflight (same directory on the Pi).
-NETPLAN_ETH0_YAML = """# Clarion Lab: bring up eth0 with DHCP (lab interface for dot1x).
+NETPLAN_ETH0_YAML = """# Masquerade: bring up eth0 with DHCP (lab interface for dot1x).
 network:
   version: 2
   ethernets:
@@ -82,8 +82,9 @@ def _ensure_eth0_netplan(lab: str, actions: List[Dict[str, Any]]) -> None:
     if lab != "eth0":
         _log(actions, "netplan_eth0", True, f"skipped (lab is {lab})")
         return
-    path = "/etc/netplan/99-clarion-lab-eth0.yaml"
-    if os.path.isfile(path):
+    path = "/etc/netplan/99-lab-eth0.yaml"
+    legacy_path = "/etc/netplan/99-clarion-lab-eth0.yaml"
+    if os.path.isfile(path) or os.path.isfile(legacy_path):
         _log(actions, "netplan_eth0", True, "already present")
         return
 
@@ -136,6 +137,8 @@ def _mgmt_dhcp(mgmt: str, actions: List[Dict[str, Any]]) -> None:
     for line in (result.stdout or "").splitlines():
         parts = line.split(":")
         if len(parts) >= 2 and parts[1] == mgmt and parts[0] not in (
+            "lab-auth",
+            "lab-wifi",
             "clarion-lab-auth",
             "clarion-lab-wifi",
         ):
@@ -229,8 +232,10 @@ def _run_remediate_body(
         }
 
     # 1. Stop agent so it does not fight interface changes.
-    proc = _sudo(["systemctl", "stop", "clarion-runner"], timeout=30)
-    _log(actions, "stop_clarion_runner", proc.returncode == 0, (proc.stderr or proc.stdout or "stopped").strip()[:200])
+    proc = _sudo(["systemctl", "stop", "lab-runner"], timeout=15)
+    if proc.returncode != 0:
+        proc = _sudo(["systemctl", "stop", "clarion-runner"], timeout=15)
+    _log(actions, "stop_runner", proc.returncode == 0, (proc.stderr or proc.stdout or "stopped").strip()[:200])
 
     # 2. Tear down LAB only (never touch mgmt). sudo nmcli required on most Pis.
     for step in tear_down_lab_interface(lab, mgmt):
@@ -253,10 +258,22 @@ def _run_remediate_body(
 
     # 5. Fix systemd runner id if override is wrong (optional).
     if reconfigure_service:
-        script_dir = "/home/admin/clarion/lab/orchestrator/app"
-        cfg = f"{script_dir}/configure_clarion_runner.sh"
+        script_dirs = [
+            "/home/admin/lab-runner/app",
+            "/home/admin/clarion/lab/orchestrator/app",
+            os.path.dirname(os.path.abspath(__file__)),
+        ]
+        cfg = None
+        for sdir in script_dirs:
+            for candidate in ("configure_runner.sh", "configure_clarion_runner.sh"):
+                cpath = f"{sdir}/{candidate}"
+                if os.path.isfile(cpath):
+                    cfg = cpath
+                    break
+            if cfg:
+                break
 
-        if os.path.isfile(cfg):
+        if cfg and os.path.isfile(cfg):
             proc = _run(
                 [
                     "sudo",
@@ -270,7 +287,7 @@ def _run_remediate_body(
             )
             _log(
                 actions,
-                "configure_clarion_runner",
+                "configure_runner",
                 proc.returncode == 0,
                 (proc.stderr or proc.stdout or "configured")[:200],
             )
@@ -278,9 +295,11 @@ def _run_remediate_body(
 
     # 6. Restart agent.
     if restart_service:
-        proc = _sudo(["systemctl", "start", "clarion-runner"], timeout=20)
-        _log(actions, "start_clarion_runner", proc.returncode == 0, (proc.stderr or proc.stdout or "started")[:200])
-        # clarion-lab-auth may autoconnect on wlan0 when the service starts.
+        proc = _sudo(["systemctl", "start", "lab-runner"], timeout=15)
+        if proc.returncode != 0:
+            proc = _sudo(["systemctl", "start", "clarion-runner"], timeout=15)
+        _log(actions, "start_runner", proc.returncode == 0, (proc.stderr or proc.stdout or "started")[:200])
+        # lab-auth may autoconnect on wlan0 when the service starts.
         for step in tear_down_lab_interface(lab, mgmt):
             _log(actions, f"post_start_{step['step']}", step["ok"], step["detail"])
 

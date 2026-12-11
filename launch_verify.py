@@ -1,5 +1,5 @@
 """
-Clarion scale status and per-launch verification against ground truth.
+Inventory scale status and per-launch verification against ground truth.
 """
 
 from __future__ import annotations
@@ -22,15 +22,15 @@ def _fetch_json(url: str, timeout: int = 8) -> Tuple[Optional[Any], Optional[str
         return None, str(exc)
 
 
-def clarion_endpoint_stats(api_base: str) -> Dict[str, Any]:
+def endpoint_inventory_stats(api_base: str) -> Dict[str, Any]:
     """
-    Query Clarion GET /devices for inventory scale.
+    Query GET /devices on target inventory API for scale verification.
 
     api_base: e.g. http://192.168.30.2:5000/api
     """
     base = (api_base or "").rstrip("/")
     if not base:
-        return {"ok": False, "error": "clarion_api_url not configured", "endpoint_count": 0}
+        return {"ok": False, "error": "inventory_api_url not configured", "endpoint_count": 0}
 
     url = f"{base}/devices?limit=1&offset=0&infrastructure=exclude&validation=trusted"
     payload, err = _fetch_json(url)
@@ -52,6 +52,11 @@ def clarion_endpoint_stats(api_base: str) -> Dict[str, Any]:
     }
 
 
+def clarion_endpoint_stats(api_base: str) -> Dict[str, Any]:
+    """Backward compatibility alias for endpoint_inventory_stats."""
+    return endpoint_inventory_stats(api_base)
+
+
 def load_ground_truth_sessions(
     ground_truth_path: str,
     launch_id: Optional[str] = None,
@@ -71,7 +76,7 @@ def load_ground_truth_sessions(
     return rows
 
 
-def verify_launch_against_clarion(
+def verify_launch_against_inventory(
     ground_truth_path: str,
     api_base: str,
     launch_id: str,
@@ -79,16 +84,17 @@ def verify_launch_against_clarion(
     expected_persona: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Compare ground-truth sessions for launch_id to Clarion device inventory.
+    Compare ground-truth sessions for launch_id to device inventory.
 
     Matching is by MAC (normalized) then device_name / username.
     """
     sessions = load_ground_truth_sessions(ground_truth_path, launch_id)
-    stats = clarion_endpoint_stats(api_base)
+    stats = endpoint_inventory_stats(api_base)
     out: Dict[str, Any] = {
         "launch_id": launch_id,
         "ground_truth_sessions": len(sessions),
         "expected_persona": expected_persona,
+        "inventory": stats,
         "clarion": stats,
     }
     if not sessions:
@@ -98,7 +104,7 @@ def verify_launch_against_clarion(
 
     if not stats.get("ok"):
         out["ok"] = False
-        out["message"] = "Could not reach Clarion API"
+        out["message"] = "Could not reach Inventory API"
         return out
 
     devices_url = f"{stats['api_url'].rstrip('/')}/devices?limit=1000&offset=0&infrastructure=exclude"
@@ -140,7 +146,10 @@ def verify_launch_against_clarion(
             "device_mac": row.get("device_mac"),
             "device_name": row.get("device_name"),
             "expected_persona": expected,
+            "found_in_inventory": bool(dev),
             "found_in_clarion": bool(dev),
+            "inventory_cluster": None,
+            "inventory_device_type": None,
             "clarion_cluster": None,
             "clarion_device_type": None,
             "persona_match": False,
@@ -155,6 +164,8 @@ def verify_launch_against_clarion(
                 or ""
             )
             dtype = dev.get("device_type") or dev.get("device_profile") or ""
+            entry["inventory_cluster"] = cluster
+            entry["inventory_device_type"] = dtype
             entry["clarion_cluster"] = cluster
             entry["clarion_device_type"] = dtype
             if expected and (
@@ -172,7 +183,20 @@ def verify_launch_against_clarion(
     out["details"] = details[:50]
     out["ok"] = matched > 0
     out["message"] = (
-        f"{matched}/{len(sessions)} sessions seen in Clarion; "
+        f"{matched}/{len(sessions)} sessions verified in inventory; "
         f"{persona_hits}/{len(sessions)} persona-aligned"
     )
     return out
+
+
+def verify_launch_against_clarion(
+    ground_truth_path: str,
+    api_base: str,
+    launch_id: str,
+    *,
+    expected_persona: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Backward compatibility alias for verify_launch_against_inventory."""
+    return verify_launch_against_inventory(
+        ground_truth_path, api_base, launch_id, expected_persona=expected_persona
+    )

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Clarion Lab Identity Switcher
+Masquerade Identity Switcher
 
 Rotates 802.1x identity on a Linux device (Raspberry Pi).
 1. Reads users from identities.json
@@ -22,7 +22,8 @@ import time
 import logging
 
 # Name of the dedicated connection profile for the lab
-LAB_PROFILE_NAME = "clarion-lab-auth"
+LAB_PROFILE_NAME = "lab-auth"
+LEGACY_PROFILE_NAME = "clarion-lab-auth"
 
 # Setup logging
 logging.basicConfig(
@@ -136,7 +137,7 @@ def get_nm_connection_name(interface):
 
 def deactivate_other_connections_on_interface(interface, keep_connection_name=LAB_PROFILE_NAME):
     """Bring down any NM connection currently active on this interface that is not our lab profile.
-    Ensures netplan-eth0 (or other default) does not stay active so clarion-lab-auth can take over."""
+    Ensures netplan-eth0 (or other default) does not stay active so lab-auth can take over."""
     try:
         result = subprocess.run(
             ["nmcli", "-t", "-f", "NAME,DEVICE", "connection", "show", "--active"],
@@ -171,8 +172,9 @@ def apply_mab_connection(interface, dhcp_hostname=None, cloned_mac=None, vendor_
         cmd = ["nmcli", "connection", "add", "type", type_flag, "con-name", conn_name, "ifname", interface,
                "connection.autoconnect", "no"]
         if not is_wired:
-            mab_ssid = ssid if ssid else "netlab_iot"
-            cmd.extend(["ssid", mab_ssid])
+            if not ssid:
+                raise ValueError(f"No Wi-Fi network name for wireless interface {interface}")
+            cmd.extend(["ssid", ssid])
         subprocess.run(cmd, check=False)
         try:
             if dhcp_hostname and dhcp_hostname.strip():
@@ -289,15 +291,15 @@ def update_networkmanager_config(interface, ssid, username, password, dhcp_hostn
             puuid = parts[1].strip()
             pdev = parts[2].strip() if len(parts) > 2 else ""
             # Only delete profiles for this lab interface (or unbound profiles with our name).
-            if pname == conn_name and (not pdev or pdev == "--" or pdev == interface):
+            if (pname == conn_name or pname == LEGACY_PROFILE_NAME) and (not pdev or pdev == "--" or pdev == interface):
                 subprocess.run(["nmcli", "connection", "delete", puuid],
                                capture_output=True, check=False)
-                logger.info("Deleted existing profile: %s (%s) on %s", conn_name, puuid, pdev or "unbound")
+                logger.info("Deleted existing profile: %s (%s) on %s", pname, puuid, pdev or "unbound")
     except Exception:
         pass
 
     # Disable autoconnect on ALL other profiles bound to this interface so they can't
-    # steal the interface back when clarion-lab-auth is activated (e.g. netplan-wlan0-nettime).
+    # steal the interface back when lab-auth is activated (e.g. netplan-wlan0-nettime).
     try:
         result = subprocess.run(
             ["nmcli", "-t", "-f", "NAME,DEVICE", "connection", "show"],
@@ -376,7 +378,7 @@ def update_networkmanager_config(interface, ssid, username, password, dhcp_hostn
             # applies it directly when bringing the connection up.  Using "preserve"
             # was unreliable — the Pi's smsc95xx/lan78xx USB Ethernet driver can reset
             # to the hardware MAC on a link cycle before NM takes the snapshot, causing
-            # the Pi's real OUI to appear in ISE/Clarion instead of the identity MAC.
+            # the Pi's real OUI to appear in profiling instead of the identity MAC.
             # Fall back to "preserve" only when no MAC is provided.
             mac_val = cloned_mac.strip() if cloned_mac and cloned_mac.strip() else "preserve"
             subprocess.run(["nmcli", "connection", "modify", conn_name,
@@ -496,7 +498,7 @@ def bounce_interface(interface, shutdown_duration=60, dhcp_hostname=None, mab=Fa
                            check=False, capture_output=True)
 
             # Deactivate any other connection on this interface (e.g. netplan-eth0) so
-            # clarion-lab-auth is the one that gets activated.
+            # lab-auth is the one that gets activated.
             deactivate_other_connections_on_interface(interface, keep_connection_name=conn_name)
 
             # Restore carrier: NM marks the device "unavailable" when the interface
@@ -1415,12 +1417,12 @@ def launch_fingerprint_tools(interface: str, mac: str, persona: str, hostname: s
             # This script can fail quickly (e.g., missing scapy). Redirecting to
             # log files makes failures actionable.
             ts = int(time.time())
-            default_log_dir = "/var/log/clarion_lab/fingerprint"
+            default_log_dir = "/var/log/lab_runner/fingerprint"
             log_dir = default_log_dir
             try:
                 os.makedirs(log_dir, exist_ok=True)
             except Exception:
-                log_dir = "/tmp/clarion_lab_fingerprint"
+                log_dir = "/tmp/lab_runner_fingerprint"
                 os.makedirs(log_dir, exist_ok=True)
 
             dhcp_out_path = os.path.join(
@@ -1460,7 +1462,7 @@ def launch_fingerprint_tools(interface: str, mac: str, persona: str, hostname: s
 def main():
     parser = argparse.ArgumentParser(description="Identity Switcher")
     parser.add_argument("--interface", default="wlan0", help="Network interface (wlan0, eth0)")
-    parser.add_argument("--ssid", default="ClarionLab", help="SSID for wireless connection")
+    parser.add_argument("--ssid", default=None, help="Wi-Fi network name (required for a wireless interface)")
     parser.add_argument("--identities", default="identities.json", help="Path to identities JSON file")
     parser.add_argument("--user", help="Specific username to switch to")
     parser.add_argument("--random", action="store_true", help="Select random user from list")
@@ -1538,7 +1540,7 @@ def main():
 
     if is_mab:
         logger.info("MAB identity: no 802.1x; using MAC + device name only.")
-        apply_mab_connection(args.interface, dhcp_hostname=resolved_dhcp_hostname, cloned_mac=cloned_mac, vendor_class=vendor_class or None)
+        apply_mab_connection(args.interface, dhcp_hostname=resolved_dhcp_hostname, cloned_mac=cloned_mac, vendor_class=vendor_class or None, ssid=args.ssid)
         bounce_interface(args.interface, shutdown_duration=args.shutdown_duration,
                         dhcp_hostname=resolved_dhcp_hostname, mab=True, vendor_class=vendor_class or None, dhcp_req_list=dhcp_req_list)
     else:

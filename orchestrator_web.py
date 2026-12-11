@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Clarion Lab Orchestrator UI
+Masquerade Orchestrator UI
 
 Web dashboard to control and monitor the lab orchestrator.
 """
@@ -112,16 +112,20 @@ def get_orchestrator():
     return ORCHESTRATOR
 
 
-def _clarion_api_url() -> str:
-    env = os.environ.get("CLARION_API_URL", "").strip()
+def _inventory_api_url() -> str:
+    env = os.environ.get("INVENTORY_API_URL", "").strip() or os.environ.get("CLARION_API_URL", "").strip()
     if env:
         return env.rstrip("/")
-    return (db.get_config("clarion_api_url") or "http://192.168.30.2:5000/api").strip().rstrip("/")
+    return (db.get_config("inventory_api_url") or db.get_config("clarion_api_url") or "http://192.168.30.2:5000/api").strip().rstrip("/")
+
+
+def _clarion_api_url() -> str:
+    return _inventory_api_url()
 
 
 def _canonical_orchestrator_url() -> str:
     """
-    URL Pi runners should use for API/telemetry (configure_clarion_runner.sh).
+    URL Pi runners should use for API/telemetry.
 
     Do not use request.url_root alone — browsers or proxies may use :8080 while the
     orchestrator listens on :5000, which breaks agent heartbeats after remediate.
@@ -538,9 +542,9 @@ def launch_presets_list():
 
 @app.route("/api/launch/scale-status", methods=["GET"])
 def launch_scale_status():
-    """Clarion endpoint inventory vs optional target (for grouping scale)."""
+    """Target endpoint inventory vs optional target (for grouping scale)."""
     target = request.args.get("target", type=int) or 0
-    api_url = _clarion_api_url()
+    api_url = _inventory_api_url()
     stats = launch_verify.clarion_endpoint_stats(api_url)
     count = int(stats.get("endpoint_count") or 0)
     stats["target_endpoints"] = target
@@ -550,8 +554,8 @@ def launch_scale_status():
     stats["configured_url"] = api_url
     if not stats.get("ok"):
         stats["hint"] = (
-            "Lab orchestration and traffic do not need the Clarion product API. "
-            "Set clarion_api_url in Configuration only if you want endpoint counts "
+            "Lab orchestration and traffic do not need an external inventory API. "
+            "Set inventory_api_url in Configuration only if you want endpoint counts "
             "for clustering scale or Verify last launch."
         )
     return jsonify(stats)
@@ -1348,13 +1352,13 @@ def validate_run():
 
 def main():
     """
-    Main entry point for the Clarion Lab Orchestrator UI.
+    Main entry point for the Masquerade Orchestrator UI.
     Parses arguments and starts the Flask application.
     """
     import argparse
     import sys
     import traceback
-    parser = argparse.ArgumentParser(description="Clarion Lab Orchestrator UI")
+    parser = argparse.ArgumentParser(description="Masquerade Orchestrator UI")
     parser.add_argument("--host", default="0.0.0.0", help="Host IP to bind to")
     parser.add_argument("--port", type=int, default=5000, help="Port to bind to")
     parser.add_argument("--autostart", action="store_true", help="Automatically start orchestration loop")
@@ -1383,7 +1387,7 @@ def main():
         app.run(host=args.host, port=args.port)
     except Exception as e:
         traceback.print_exc()
-        sys.stderr.write(f"Clarion orchestrator failed: {e}\n")
+        sys.stderr.write(f"Orchestrator failed: {e}\n")
         sys.exit(1)
 
 if __name__ == "__main__":

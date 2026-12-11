@@ -30,4 +30,4 @@ install_windows_runner.cmd
    - Runner ID (must match configured runner in dashboard)
    - Fallback persona
 
-The installer creates and starts a Scheduled Task (`Clarion Windows Runner` by default) running as `SYSTEM`.
+The installer creates and starts a Scheduled Task (`Masquerade Windows Runner` by default) running as `SYSTEM`.
