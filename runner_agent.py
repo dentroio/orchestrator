@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Clarion Lab Runner Agent (service-based)
+Masquerade Runner Agent (service-based)
 
 Runs as a systemd service on each Pi. Polls the orchestrator for assignments;
 orchestrator User Identities are the master list and are sent per assignment.
@@ -10,7 +10,7 @@ orchestrator can assign the next identity. No SSH needed for session start.
 Usage:
   python3 runner_agent.py --orchestrator-url http://192.168.20.95:5000 --runner-id pi-runner-1
 
-Install as service: see lab/clarion-runner.service (systemd unit).
+Install as service: see lab-runner.service (systemd unit).
 """
 
 import argparse
@@ -624,7 +624,7 @@ def ensure_orchestrator_route(orchestrator_url: str, management_interface: str =
 def main():
     global _cached_lab_iface, _cached_mgmt_iface
 
-    parser = argparse.ArgumentParser(description="Clarion Lab Runner Agent")
+    parser = argparse.ArgumentParser(description="Masquerade Runner Agent")
     parser.add_argument("--orchestrator-url", required=True, help="Orchestrator base URL (e.g. http://192.168.20.95:5000)")
     parser.add_argument("--runner-id", required=True, help="Runner name (e.g. pi-runner-1)")
     parser.add_argument("--poll-interval", type=int, default=10, help="Seconds between polls when no assignment (default 10)")

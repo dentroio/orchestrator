@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Clarion Lab – SQLite-backed config and identities (client/server, no JSON files).
+Masquerade Orchestrator – SQLite-backed config and identities (client/server, no JSON files).
 
 Config (runners, services, connectivity_policies, settings) and identities
-live in ``clarion_lab.db`` (see DEFAULT_DB_PATH). That database is the source
+live in ``masquerade.db`` (see DEFAULT_DB_PATH). That database is the source
 of truth at runtime: the dashboard and APIs read/write it. ``identities1.json``
 is only imported once when the identities table is empty—editing JSON does not
 update an existing DB; use the UI, ``set_identities`` / migration helpers, or
@@ -18,15 +18,26 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-# Canonical DB location for lab deployments is under lab root so upgrades and
-# service working-directory changes do not split state into multiple DB files.
-LAB_ROOT_DB_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "clarion_lab.db")
-)
-APP_LOCAL_DB_PATH = os.path.join(os.path.dirname(__file__), "clarion_lab.db")
-DEFAULT_DB_PATH = os.environ.get("CLARION_LAB_DB_PATH") or (
-    LAB_ROOT_DB_PATH if os.path.exists(LAB_ROOT_DB_PATH) else APP_LOCAL_DB_PATH
-)
+# Canonical DB location for lab deployments
+# Newest name first. Older names are still read, so an existing deployment keeps its data.
+_DB_NAMES = ("masquerade.db", "lab_orchestrator.db", "clarion_lab.db")
+_LAB_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+APP_LOCAL_DB_PATH = os.path.join(os.path.dirname(__file__), _DB_NAMES[0])
+
+
+def _resolve_default_db_path() -> str:
+    for var in ("MASQUERADE_DB_PATH", "LAB_ORCHESTRATOR_DB_PATH", "CLARION_LAB_DB_PATH"):
+        if os.environ.get(var):
+            return os.environ[var]
+    for folder in (_LAB_ROOT, os.path.dirname(__file__)):
+        for name in _DB_NAMES:
+            path = os.path.join(folder, name)
+            if os.path.exists(path):
+                return path
+    return APP_LOCAL_DB_PATH
+
+
+DEFAULT_DB_PATH = _resolve_default_db_path()
 
 # Default config keys (JSON blobs)
 CONFIG_KEYS = (
@@ -36,6 +47,8 @@ CONFIG_KEYS = (
     "ground_truth_log",
     "orchestrator_url",
     "clarion_api_url",
+    "inventory_api_url",
+    "policy_api_url",
     "custom_personas",
     "orchestration_settings",
     "policy_test_log",
@@ -55,7 +68,11 @@ DEFAULT_RUNNERS: List[Dict[str, Any]] = [
 
 DEFAULT_SERVICES: List[Dict[str, Any]] = []
 DEFAULT_CONNECTIVITY: Dict[str, List[str]] = {}
-DEFAULT_GROUND_TRUTH_LOG = os.path.expanduser("~/clarion/lab/ground_truth/ground_truth_log.csv")
+DEFAULT_GROUND_TRUTH_LOG = (
+    os.path.expanduser("~/lab_runner/ground_truth/ground_truth_log.csv")
+    if not os.path.exists(os.path.expanduser("~/clarion/lab/ground_truth/ground_truth_log.csv"))
+    else os.path.expanduser("~/clarion/lab/ground_truth/ground_truth_log.csv")
+)
 DEFAULT_ORCHESTRATOR_URL = "http://192.168.20.95:5000"
 DEFAULT_ORCHESTRATION_SETTINGS: Dict[str, Any] = {
     "role_behaviors": {

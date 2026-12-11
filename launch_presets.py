@@ -1,8 +1,8 @@
 """
-Named launch campaigns for grouped Clarion grouping tests.
+Named launch campaigns for grouped network profiling tests.
 
 Group campaigns run one persona (Sales, Finance, …) at a time so ground truth
-and Clarion can be compared per department. Population campaigns build endpoint
+and telemetry can be compared per department. Population campaigns build endpoint
 volume toward a target count.
 """
 
@@ -121,7 +121,7 @@ def list_presets() -> List[Dict[str, Any]]:
                 "campaign_type": "group",
                 "description": (
                     f"Run only {persona} users on matching Pi + Windows hosts. "
-                    "Verify Clarion groups these endpoints under {persona} behavior."
+                    "Verify telemetry groups these endpoints under {persona} behavior."
                 ).format(persona=persona),
                 "verify_persona": persona,
                 "target_endpoints": 0,
@@ -140,7 +140,7 @@ def list_presets() -> List[Dict[str, Any]]:
             "id": "population-users",
             "label": "Population: All users (Pi rotation)",
             "campaign_type": "population",
-            "description": "All user Pi runners cycle 802.1X identities once. Builds endpoint count in Clarion for clustering scale.",
+            "description": "All user Pi runners cycle 802.1X identities once. Builds endpoint count for scale testing.",
             "verify_persona": None,
             "target_endpoints": 50,
         },
@@ -156,7 +156,7 @@ def list_presets() -> List[Dict[str, Any]]:
             "id": "grouping-scale",
             "label": "Grouping scale: Users then full mix",
             "campaign_type": "population",
-            "description": "All user Pis, cycle once, moderate concurrency. Aim for 50+ endpoints in Clarion before running bootstrap clustering.",
+            "description": "All user Pis, cycle once, moderate concurrency. Aim for 50+ endpoints before running clustering.",
             "verify_persona": None,
             "target_endpoints": 50,
         },

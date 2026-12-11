@@ -25,9 +25,14 @@ from runner_health_controller import default_health_control, default_runner_heal
 
 # Configure logging
 _log_handlers = [logging.StreamHandler(sys.stdout)]
-try:
-    _log_handlers.append(logging.FileHandler('/var/log/clarion_lab/orchestrator.log'))
-except Exception:
+for log_candidate in ('/var/log/lab_runner/orchestrator.log', '/var/log/clarion_lab/orchestrator.log'):
+    try:
+        os.makedirs(os.path.dirname(log_candidate), exist_ok=True)
+        _log_handlers.append(logging.FileHandler(log_candidate))
+        break
+    except Exception:
+        pass
+if len(_log_handlers) == 1:
     try:
         os.makedirs('logs', exist_ok=True)
         _log_handlers.append(logging.FileHandler('logs/orchestrator.log'))
@@ -43,8 +48,16 @@ logger = logging.getLogger(__name__)
 
 # Default configuration (used when no DB/config provided)
 DEFAULT_CONFIG = {
-    "ground_truth_log": os.path.expanduser("~/clarion/lab/ground_truth/ground_truth_log.csv"),
-    "policy_test_log": os.path.expanduser("~/clarion/lab/ground_truth/policy_test_results.jsonl"),
+    "ground_truth_log": (
+        os.path.expanduser("~/lab_runner/ground_truth/ground_truth_log.csv")
+        if not os.path.exists(os.path.expanduser("~/clarion/lab/ground_truth/ground_truth_log.csv"))
+        else os.path.expanduser("~/clarion/lab/ground_truth/ground_truth_log.csv")
+    ),
+    "policy_test_log": (
+        os.path.expanduser("~/lab_runner/ground_truth/policy_test_results.jsonl")
+        if not os.path.exists(os.path.expanduser("~/clarion/lab/ground_truth/policy_test_results.jsonl"))
+        else os.path.expanduser("~/clarion/lab/ground_truth/policy_test_results.jsonl")
+    ),
     "runners": [
         {"name": "pi-runner-1", "runner_type": "pi", "interface": "eth0", "management_interface": "wlan0", "persona_set": ["Sales"], "session_duration": 600},
     ],
@@ -727,22 +740,22 @@ class LabOrchestrator:
                     deny_ids.append(srv_id)
         return {"allow": allow_ids, "deny": deny_ids}
 
-    def _fetch_clarion_suggested_policies(self) -> Dict[str, Any]:
-        """Fetch recommended policies from Clarion GET /api/policy/suggestions."""
+    def _fetch_suggested_policies(self) -> Dict[str, Any]:
+        """Fetch recommended policies from policy suggestions API."""
         import urllib.request
-        api_base = self.config.get("clarion_api_url", "http://192.168.30.2:5000/api")
+        api_base = self.config.get("policy_api_url") or self.config.get("clarion_api_url", "http://192.168.30.2:5000/api")
         url = f"{api_base.rstrip('/')}/policy/suggestions"
         try:
             req = urllib.request.Request(url, method="GET")
             with urllib.request.urlopen(req, timeout=5) as resp:
                 return json.loads(resp.read().decode())
         except Exception as e:
-            logger.warning("Failed to fetch policy suggestions from Clarion: %s", e)
+            logger.warning("Failed to fetch policy suggestions: %s", e)
             return {}
 
-    def _resolve_clarion_matrix_actions(self, identity: Dict[str, Any]) -> Dict[str, List[str]]:
-        clarion_matrix = {}
-        payload = self._fetch_clarion_suggested_policies()
+    def _resolve_suggested_matrix_actions(self, identity: Dict[str, Any]) -> Dict[str, List[str]]:
+        policy_matrix = {}
+        payload = self._fetch_suggested_policies()
         if isinstance(payload, dict):
             suggestions = payload.get("suggestions") or payload.get("policies")
             if isinstance(suggestions, list):
@@ -752,11 +765,11 @@ class LabOrchestrator:
                         dst = str(item.get("destination_group") or "").strip()
                         act = str(item.get("action") or "allow").strip().lower()
                         if src and dst:
-                            clarion_matrix.setdefault(src, {})[dst] = act
+                            policy_matrix.setdefault(src, {})[dst] = act
             else:
                 for src, dest_map in payload.items():
                     if isinstance(dest_map, dict):
-                        clarion_matrix[src] = {dst: str(act).strip().lower() for dst, act in dest_map.items()}
+                        policy_matrix[src] = {dst: str(act).strip().lower() for dst, act in dest_map.items()}
 
         allow_ids: List[str] = []
         deny_ids: List[str] = []
@@ -764,7 +777,7 @@ class LabOrchestrator:
             group_name = str(group or "").strip()
             if not group_name:
                 continue
-            row = clarion_matrix.get(group_name) or clarion_matrix.get(group_name.lower()) or {}
+            row = policy_matrix.get(group_name) or policy_matrix.get(group_name.lower()) or {}
             for srv_id, action in row.items():
                 if action == "allow" and srv_id not in allow_ids:
                     allow_ids.append(srv_id)
@@ -789,13 +802,13 @@ class LabOrchestrator:
         
         execution_mode = session_plan.get("execution_mode", "discovery")
         if execution_mode == "verification":
-            logger.info("Verification mode active: Querying Clarion suggested policies")
-            matrix_actions = self._resolve_clarion_matrix_actions(identity)
+            logger.info("Verification mode active: Querying suggested policies")
+            matrix_actions = self._resolve_suggested_matrix_actions(identity)
             matrix_allow_ids = matrix_actions.get("allow") or []
             matrix_deny_ids = matrix_actions.get("deny") or []
             has_matrix = bool(matrix_allow_ids or matrix_deny_ids)
             if not has_matrix:
-                logger.warning("Clarion returned empty suggested policies; falling back to local matrix")
+                logger.warning("Policy API returned empty suggestions; falling back to local matrix")
                 matrix_actions = self._policy_test_matrix_actions(identity, settings)
                 matrix_allow_ids = matrix_actions.get("allow") or []
                 matrix_deny_ids = matrix_actions.get("deny") or []
@@ -1227,7 +1240,7 @@ class LabOrchestrator:
         services_dict = self._build_services_dict()
         session_plan = self._build_session_plan(policy_identity, runner, services_dict)
         groups = self._identity_groups(policy_identity)
-        user_agent = f"ClarionLab-Windows-{str(persona).replace(' ', '')}/2.0"
+        user_agent = f"Masquerade-Windows-{str(persona).replace(' ', '')}/2.0"
 
         state["current_identity"] = {
             **effective_identity,
@@ -1773,6 +1786,9 @@ class LabOrchestrator:
             "traffic_method": pending.get("traffic_method") or "GET",
             "traffic_min_sleep": pending.get("traffic_min_sleep"),
             "traffic_max_sleep": pending.get("traffic_max_sleep"),
+            "drift_behavioral": pending.get("drift_behavioral", False),
+            "drift_cohort": pending.get("drift_cohort", False),
+            "execution_mode": pending.get("execution_mode", "discovery"),
             "interface": pending.get("interface", "eth0"),
             "management_interface": pending.get("management_interface", "wlan0"),
         }

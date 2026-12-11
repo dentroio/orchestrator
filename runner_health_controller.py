@@ -29,8 +29,10 @@ DEFAULT_HEALTH_SETTINGS: Dict[str, Any] = {
     "per_runner_auto_recovery": {},
 }
 
-DEFAULT_HEALTH_EVENT_LOG = os.path.expanduser(
-    "~/clarion/lab/ground_truth/runner_health_events.jsonl"
+DEFAULT_HEALTH_EVENT_LOG = (
+    os.path.expanduser("~/lab_runner/ground_truth/runner_health_events.jsonl")
+    if not os.path.exists(os.path.expanduser("~/clarion/lab/ground_truth/runner_health_events.jsonl"))
+    else os.path.expanduser("~/clarion/lab/ground_truth/runner_health_events.jsonl")
 )
 
 HEALTH_STATES = ("healthy", "degraded", "recovering", "failed")

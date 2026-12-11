@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Clarion Lab Auto-Runner
+Masquerade Auto-Runner
 
 Fully automates the lifecycle of a Lab Client (Raspberry Pi):
 1. Selects a User Identity (from orchestrator DB when using runner_agent; from local identities file when standalone)
@@ -458,11 +458,11 @@ def run_traffic_session(duration_seconds, mode="random", identity=None, history_
         logger.warning("No traffic targets; skipping traffic session.")
         return
     
-    # User-Agent from identity persona so ISE can profile device type (e.g. ClarionLab-BadgeReader/1.0)
+    # User-Agent from identity persona so network can profile device type (e.g. Masquerade-BadgeReader/1.0)
     user_agent = None
     if identity and identity.get("persona"):
         user_agent = traffic_gen.persona_to_user_agent(identity["persona"])
-        logger.info(f"Using User-Agent for ISE profiling: {user_agent}")
+        logger.info(f"Using User-Agent for device profiling: {user_agent}")
     
     if policy_cases:
         logger.info("Using policy test plan with %d allow/deny cases", len(policy_cases))
@@ -507,7 +507,7 @@ def run_traffic_session(duration_seconds, mode="random", identity=None, history_
             pass # Timeout waiting for cleanup is fine
 
 def main():
-    parser = argparse.ArgumentParser(description="Clarion Lab Auto Runner")
+    parser = argparse.ArgumentParser(description="Masquerade Auto Runner")
     # Load Lab Config
     lab_config_path = os.path.join(os.path.dirname(__file__), "lab_config.json")
     lab_config = {}
@@ -518,7 +518,7 @@ def main():
         pass # Optional
         
     # specific defaults from config or hardcoded
-    default_ssid = lab_config.get("network", {}).get("ssid", "ClarionLab")
+    default_ssid = lab_config.get("network", {}).get("ssid")
     default_iface = lab_config.get("network", {}).get("interface", "wlan0")
     default_duration = lab_config.get("simulation", {}).get("session_duration_seconds", 300)
     default_cooldown = lab_config.get("simulation", {}).get("cooldown_seconds", 30)
@@ -526,7 +526,7 @@ def main():
     default_dhcp_hostname = lab_config.get("network", {}).get("dhcp_hostname")
 
     parser.add_argument("--interface", default=default_iface, help=f"Interface to manage (default: {default_iface})")
-    parser.add_argument("--ssid", default=default_ssid, help=f"SSID for wireless (default: {default_ssid})")
+    parser.add_argument("--ssid", default=default_ssid, help="Wi-Fi network name; needed only when --interface is wireless and the identity has none")
     parser.add_argument("--session-duration", type=int, default=default_duration, help=f"Traffic generation duration (default: {default_duration}s)")
     parser.add_argument("--cooldown", type=int, default=default_cooldown, help=f"Sleep between sessions (default: {default_cooldown}s)")
     parser.add_argument("--random-mac", action="store_true", help="Randomize MAC address")
@@ -586,7 +586,7 @@ def main():
             "password": args.password or "",
             "device_name": args.device_name or "",
             "mac": args.mac or "",
-            "ssid": args.ssid if args.ssid != default_ssid else "",
+            "ssid": args.ssid or "",
             "auth": auth,
             "persona": persona,
             "department": args.persona or "",
@@ -624,7 +624,7 @@ def main():
                 
             logger.info(f"Forced identity: {target_identity.get('username') or target_identity.get('device_name')}")
 
-    logger.info(f"Starting Auto-Runner on {args.interface} for SSID '{args.ssid}'")
+    logger.info(f"Starting Auto-Runner on {args.interface}")
 
     # Save original hostname so we can restore it on exit
     try:
@@ -671,7 +671,12 @@ def main():
             dhcp_hostname = user.get("device_name") or user.get("display_name") or args.dhcp_hostname
             
             # Determine SSID: User-specific > Global Config > Default
-            current_ssid = user.get("ssid", args.ssid)
+            current_ssid = user.get("ssid") or args.ssid
+            is_wired = args.interface.startswith(("eth", "en"))
+            if not is_wired and not current_ssid and not args.skip_bounce:
+                logger.error(f"No Wi-Fi network name for wireless interface {args.interface}. "
+                             "Set 'ssid' on the identity or pass --ssid.")
+                sys.exit(1)
             
             is_mab = (user.get("auth") or "dot1x").lower() == "mab"
             if is_mab:

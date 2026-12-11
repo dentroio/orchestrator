@@ -8,7 +8,7 @@
 set -e
 
 echo "=========================================="
-echo "Clarion Lab - Pi Runner Setup"
+echo "Masquerade - Pi Runner Setup"
 echo "=========================================="
 
 # Check if running as root
@@ -122,30 +122,26 @@ else
 fi
 
 # Create working directories
-# Create working directories with sudo (in case owned by root from prior runs)
 echo "[5/11] Creating working directories..."
-sudo mkdir -p "$RUN_HOME/clarion_lab/logs"
-sudo mkdir -p "$RUN_HOME/clarion_lab/state"
-sudo chown -R "$RUN_USER:$RUN_USER" "$RUN_HOME/clarion_lab"
-sudo mkdir -p /var/log/clarion_lab
-
-# Set permissions
-sudo chown -R "$RUN_USER:$RUN_USER" "$RUN_HOME/clarion_lab"
-sudo chown -R "$RUN_USER:$RUN_USER" /var/log/clarion_lab
+sudo mkdir -p "$RUN_HOME/lab_runner/logs" "$RUN_HOME/clarion_lab/logs"
+sudo mkdir -p "$RUN_HOME/lab_runner/state" "$RUN_HOME/clarion_lab/state"
+sudo chown -R "$RUN_USER:$RUN_USER" "$RUN_HOME/lab_runner" "$RUN_HOME/clarion_lab"
+sudo mkdir -p /var/log/lab_runner /var/log/clarion_lab
+sudo chown -R "$RUN_USER:$RUN_USER" /var/log/lab_runner /var/log/clarion_lab
 
 # Disable IPv6 by default (lab uses IPv4 only; avoids dual-stack surprises)
 echo "[6/11] Disabling IPv6 by default..."
-CLARION_SYSCTL="/etc/sysctl.d/99-clarion-disable-ipv6.conf"
-if [ ! -f "$CLARION_SYSCTL" ]; then
-    sudo tee "$CLARION_SYSCTL" > /dev/null << 'SYSCTL_EOF'
-# Clarion Lab: disable IPv6 by default (lab traffic and 802.1X use IPv4 only)
+LAB_SYSCTL="/etc/sysctl.d/99-lab-disable-ipv6.conf"
+if [ ! -f "$LAB_SYSCTL" ]; then
+    sudo tee "$LAB_SYSCTL" > /dev/null << 'SYSCTL_EOF'
+# Masquerade: disable IPv6 by default (lab traffic and 802.1X use IPv4 only)
 net.ipv6.conf.all.disable_ipv6 = 1
 net.ipv6.conf.default.disable_ipv6 = 1
 SYSCTL_EOF
-    sudo sysctl -p "$CLARION_SYSCTL" 2>/dev/null || true
-    echo "Created $CLARION_SYSCTL (IPv6 disabled)"
+    sudo sysctl -p "$LAB_SYSCTL" 2>/dev/null || true
+    echo "Created $LAB_SYSCTL (IPv6 disabled)"
 else
-    echo "Already exists: $CLARION_SYSCTL (skipping)"
+    echo "Already exists: $LAB_SYSCTL (skipping)"
 fi
 
 # Generate SSH key for orchestrator access
@@ -160,10 +156,10 @@ fi
 # Ensure lab interface is configured: eth0 via netplan when using ethernet, wlan0 via NetworkManager below
 echo "[8/11] Configuring lab interface ($LAB_INTERFACE)..."
 if [ "$LAB_INTERFACE" = "eth0" ]; then
-    CLARION_ETH0_YAML="/etc/netplan/99-clarion-lab-eth0.yaml"
-    if [ ! -f "$CLARION_ETH0_YAML" ]; then
-        sudo tee "$CLARION_ETH0_YAML" > /dev/null << 'NETPLAN_EOF'
-# Clarion Lab: bring up eth0 with DHCP (lab interface for dot1x). Optional so boot does not wait if cable unplugged.
+    LAB_ETH0_YAML="/etc/netplan/99-lab-eth0.yaml"
+    if [ ! -f "$LAB_ETH0_YAML" ]; then
+        sudo tee "$LAB_ETH0_YAML" > /dev/null << 'NETPLAN_EOF'
+# Masquerade: bring up eth0 with DHCP (lab interface for dot1x). Optional so boot does not wait if cable unplugged.
 network:
   version: 2
   ethernets:
@@ -171,8 +167,8 @@ network:
       dhcp4: true
       optional: true
 NETPLAN_EOF
-        sudo chmod 600 "$CLARION_ETH0_YAML"
-        echo "Created $CLARION_ETH0_YAML"
+        sudo chmod 600 "$LAB_ETH0_YAML"
+        echo "Created $LAB_ETH0_YAML"
         if command -v netplan >/dev/null 2>&1; then
             sudo netplan apply
             echo "Applied netplan."
@@ -249,9 +245,9 @@ echo "1. From your machine, push code to this Pi: ./lab/deploy_runner.sh user@<t
 echo "   (Use the SSH key above in authorized_keys on your machine if you deploy via SSH.)"
 echo ""
 echo "2. On this Pi, install and start the agent service:"
-echo "   sudo RUNNER_ID=pi-runner-N ORCHESTRATOR_URL=http://ORCHESTRATOR_IP:5000 $RUN_HOME/clarion/lab/configure_clarion_runner.sh"
-echo "   sudo systemctl daemon-reload && sudo systemctl enable clarion-runner && sudo systemctl start clarion-runner"
-echo "   (configure_clarion_runner.sh installs the service file if missing. Set RUNNER_ID and ORCHESTRATOR_URL for this Pi.)"
+echo "   sudo RUNNER_ID=pi-runner-N ORCHESTRATOR_URL=http://ORCHESTRATOR_IP:5000 configure_runner.sh"
+echo "   sudo systemctl daemon-reload && sudo systemctl enable lab-runner && sudo systemctl start lab-runner"
+echo "   (configure_runner.sh installs the service file if missing. Set RUNNER_ID and ORCHESTRATOR_URL for this Pi.)"
 echo ""
 echo "3. In the dashboard (Configuration), add a runner with:"
 echo "   name = RUNNER_ID, interface = $LAB_INTERFACE, persona set, session duration."
@@ -259,6 +255,6 @@ echo ""
 if [ "$LAB_INTERFACE" = "eth0" ]; then
 echo "4. If eth0 was down: plug in Ethernet, then run: sudo netplan apply (or reboot). Check: ip link show eth0"
 else
-echo "4. For wlan0: ensure WiFi is connected (e.g. clarion-lab-wifi). Check: ip link show wlan0"
+echo "4. For wlan0: ensure WiFi is connected (e.g. lab-wifi). Check: ip link show wlan0"
 fi
 echo ""

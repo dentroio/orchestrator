@@ -22,7 +22,8 @@ SSH_OPTS = [
     "BatchMode=yes",
 ]
 
-REMOTE_DIR = "~/clarion/lab/orchestrator/app"
+REMOTE_DIR = "~/lab-runner/app"
+REMOTE_FALLBACK_DIR = "~/clarion/lab/orchestrator/app"
 REMOTE_PREFLIGHT = f"{REMOTE_DIR}/runner_preflight.py"
 REMOTE_REMEDIATE = f"{REMOTE_DIR}/runner_remediate.py"
 LOCAL_APP_DIR = Path(__file__).resolve().parent
@@ -204,7 +205,7 @@ def audit_pi_runner(
 
 
 def restart_pi_runner_service(runner: Dict[str, Any], *, ssh_timeout: int = 45) -> Dict[str, Any]:
-    """Restart clarion-runner systemd unit on a Pi via SSH (lighter than full remediate)."""
+    """Restart lab-runner systemd unit on a Pi via SSH (lighter than full remediate)."""
     base = _pi_runner_base(runner)
     name = base["runner"]
     target = _ssh_target(runner)
@@ -214,7 +215,7 @@ def restart_pi_runner_service(runner: Dict[str, Any], *, ssh_timeout: int = 45) 
         return base
 
     proc = subprocess.run(
-        ["ssh", *SSH_OPTS, target, "sudo systemctl restart clarion-runner"],
+        ["ssh", *SSH_OPTS, target, "sudo systemctl restart lab-runner 2>/dev/null || sudo systemctl restart clarion-runner"],
         capture_output=True,
         text=True,
         timeout=ssh_timeout,

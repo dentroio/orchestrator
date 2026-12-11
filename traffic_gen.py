@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Clarion Lab Traffic Generator
+Masquerade Traffic Generator
 
 Simulates realistic network traffic from Clients (Pis/Windows) to Servers.
 Supports different "Personas" to generate varied traffic patterns.
@@ -59,12 +59,12 @@ def resolve_targets(persona_config: Dict, all_targets: Dict) -> List[str]:
     return list(set(resolved)) # Dedupe
 
 def persona_to_user_agent(persona: str) -> str:
-    """Build a User-Agent string for ISE profiling from an IoT persona name (e.g. Badge Reader -> ClarionLab-BadgeReader/1.0)."""
+    """Build a User-Agent string for device profiling from an IoT persona name (e.g. Badge Reader -> Masquerade-BadgeReader/1.0)."""
     if not persona or not str(persona).strip():
-        return "ClarionLab/1.0"
-    # Remove spaces so ISE can match: "Badge Reader" -> "BadgeReader"
+        return "Masquerade/1.0"
+    # Remove spaces: "Badge Reader" -> "BadgeReader"
     clean = "".join(str(persona).strip().split())
-    return f"ClarionLab-{clean}/1.0"
+    return f"Masquerade-{clean}/1.0"
 
 
 ALL_POTENTIAL_TARGETS = [
@@ -221,7 +221,7 @@ class TrafficPersona:
         logger.info(f"[{self.name}] Stopped traffic generation")
 
 def main():
-    parser = argparse.ArgumentParser(description="Clarion Lab Traffic Generator")
+    parser = argparse.ArgumentParser(description="Masquerade Traffic Generator")
     parser.add_argument("--mode", default="random", help="Simulation mode (office, dev, iot)")
     parser.add_argument("--threads", type=int, default=1, help="Number of concurrent threads")
     parser.add_argument("--config", default="traffic_config.json", help="Path to traffic config file")

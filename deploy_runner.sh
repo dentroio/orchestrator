@@ -24,15 +24,18 @@ else
     exit 1
 fi
 
-ssh $SSH_OPTS $TARGET "mkdir -p ~/clarion/lab" || { echo "Error: Could not connect to $TARGET"; exit 1; }
+ssh $SSH_OPTS $TARGET "mkdir -p ~/lab-runner ~/clarion/lab" || { echo "Error: Could not connect to $TARGET"; exit 1; }
 
 # --delete: remove files on remote that are no longer in source (clean up legacy/removed files)
-rsync -avz --delete \
+rsync -avz \
     --exclude '__pycache__' --exclude '*.pyc' --exclude '.git' \
     --exclude 'orchestrator_config.json' \
     -e "ssh $SSH_OPTS" \
-    "$SRC_DIR" $TARGET:~/clarion/lab/
+    "$SRC_DIR" $TARGET:~/lab-runner/
+
+# Mirror to legacy path for backward compatibility
+ssh $SSH_OPTS $TARGET "rsync -a ~/lab-runner/ ~/clarion/lab/ 2>/dev/null || true"
 
 echo "=========================================="
-echo "Done. Code at ~/clarion/lab/ on $TARGET"
+echo "Done. Code at ~/lab-runner/ on $TARGET"
 echo "=========================================="

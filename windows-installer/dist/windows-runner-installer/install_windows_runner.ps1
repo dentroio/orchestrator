@@ -2,8 +2,8 @@ param(
     [string]$OrchestratorUrl,
     [string]$RunnerId,
     [string]$FallbackPersona,
-    [string]$InstallDir = "C:\Clarion\WindowsRunner",
-    [string]$TaskName = "Clarion Windows Runner",
+    [string]$InstallDir = "C:\LabRunner",
+    [string]$TaskName = "Masquerade Windows Runner",
     [switch]$NonInteractive
 )
 
@@ -80,7 +80,7 @@ function Resolve-AgentSource {
 
 try {
     Ensure-Admin
-    Write-Step "Preparing Clarion Windows Runner installer"
+    Write-Step "Preparing Masquerade Windows Runner installer"
 
     $OrchestratorUrl = Prompt-Value -Prompt "Orchestrator URL (http://host:5000)" -Default (Value-OrDefault -Value $OrchestratorUrl -Default "http://192.168.20.95:5000")
     Write-Host "Runner ID must match the orchestrator dashboard name (e.g. win-runner-1), not the PC hostname ($($env:COMPUTERNAME))." -ForegroundColor Yellow
@@ -135,7 +135,7 @@ try {
 
     if (Test-Path $watchdogDest) {
         # Task name without spaces (schtasks and older Task Scheduler APIs break on spaces).
-        $watchdogTaskName = "ClarionWindowsRunnerWatchdog"
+        $watchdogTaskName = "LabWindowsRunnerWatchdog"
         Write-Step "Registering watchdog scheduled task '$watchdogTaskName' (every 2 minutes)"
 
         $watchdogBatch = Join-Path $installPath "run_watchdog.cmd"
@@ -187,7 +187,7 @@ try {
     Write-Host ""
     Write-Host "Quick checks:" -ForegroundColor Yellow
     Write-Host "  Get-ScheduledTask -TaskName `"$TaskName`" | Get-ScheduledTaskInfo"
-    Write-Host "  Get-ScheduledTask -TaskName ClarionWindowsRunnerWatchdog | Get-ScheduledTaskInfo"
+    Write-Host "  Get-ScheduledTask -TaskName `"$watchdogTaskName`" | Get-ScheduledTaskInfo"
     Write-Host "  Get-Content -Path `"$wrapperPath`""
     exit 0
 }

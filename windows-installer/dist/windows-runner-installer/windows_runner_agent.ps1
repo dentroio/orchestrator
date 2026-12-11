@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Clarion Lab Traffic Agent for Windows (stable host / real user)
+Masquerade Traffic Agent for Windows (stable host / real user)
 
 .DESCRIPTION
 This script runs on a real Windows domain PC. It keeps the host and logged-in
@@ -45,8 +45,16 @@ $global:AgentHealth = @{
     last_session_result = ""
     uptime_s = 0
 }
-$HeartbeatPath = Join-Path $env:ProgramData "ClarionLab\runner-heartbeat.txt"
-$LogFilePath = Join-Path $env:ProgramData "ClarionLab\windows-runner.log"
+$HeartbeatPath = if (Test-Path "$env:ProgramData\ClarionLab\runner-heartbeat.txt") {
+    Join-Path $env:ProgramData "ClarionLab\runner-heartbeat.txt"
+} else {
+    Join-Path $env:ProgramData "LabRunner\runner-heartbeat.txt"
+}
+$LogFilePath = if (Test-Path "$env:ProgramData\ClarionLab\windows-runner.log") {
+    Join-Path $env:ProgramData "ClarionLab\windows-runner.log"
+} else {
+    Join-Path $env:ProgramData "LabRunner\windows-runner.log"
+}
 
 function Update-AgentHealth {
     param([hashtable]$Updates)
@@ -278,7 +286,7 @@ $persona = if ($plan.identity -and $plan.identity.persona) { $plan.identity.pers
 $targetUrls = @($plan.access_urls)
 $executionMode = if ($plan.execution_mode) { [string]$plan.execution_mode } else { "discovery" }
 $trafficMethod = if ($plan.traffic_method) { [string]$plan.traffic_method } else { "GET" }
-$userAgent = if ($plan.user_agent) { [string]$plan.user_agent } else { "ClarionLab-Windows-$($persona -replace '\s','')/2.0" }
+$userAgent = if ($plan.user_agent) { [string]$plan.user_agent } else { "Masquerade-Windows-$($persona -replace '\s','')/2.0" }
 $minSleep = if ($plan.traffic_min_sleep) { [int]$plan.traffic_min_sleep } else { 5 }
 $maxSleep = if ($plan.traffic_max_sleep) { [int]$plan.traffic_max_sleep } else { 30 }
 $policyCases = @()
