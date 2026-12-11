@@ -22,7 +22,7 @@ import time
 import logging
 
 # Name of the dedicated connection profile for the lab
-LAB_PROFILE_NAME = "lab-auth"
+LAB_PROFILE_NAME = "clarion-lab-auth"
 LEGACY_PROFILE_NAME = "clarion-lab-auth"
 
 # Setup logging
